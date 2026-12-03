@@ -37,7 +37,9 @@ RUN curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
       exit 1; }) && \
     sed -i '/\/etc\/hosts/d; /\/etc\/hostname/d;' astroarch_build.sh
 
-RUN bash astroarch_build.sh
+# In the same step: the build script must not stay in / of the image, and the downloaded packages
+# (2.4 GB) must not stay in this layer of the image pushed to GHCR (the rootfs leaves them out anyway)
+RUN bash astroarch_build.sh && rm -f astroarch_build.sh && rm -rf /var/cache/pacman/pkg/*
 
 # The index files belong to astronaut, like the folder astroarch_build.sh made for them (a RUN is
 # root, and a chown afterwards would copy the 2.6 GB into one more layer)
