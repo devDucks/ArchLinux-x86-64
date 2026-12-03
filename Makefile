@@ -4,10 +4,11 @@ SECURE_BOOT?=0
 MOK_KEY?=secureboot/MOK.key
 MOK_CRT?=secureboot/MOK.crt
 SB_EMBED_KEY?=1
-# "default" = the builder of the Docker daemon: it sees the images loaded by the previous build
+# The "docker" builder of the Docker daemon in use: it sees the images loaded by the previous build
 # (build-astroarch starts FROM the local base image). A docker-container builder, such as the one
 # docker/setup-buildx-action creates in CI, does not, and would try to pull the base from Docker Hub.
-BUILDER?=default
+# That builder is named after the Docker context: "default" on Linux, "desktop-linux" with Docker Desktop.
+BUILDER?=$(shell docker context show 2>/dev/null || echo default)
 BOARD?=pc
 
 # Build arguments to use a fork of astroarch:
