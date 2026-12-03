@@ -52,7 +52,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- create sparse disk file ---
+# --- create sparse disk file: a new one, truncate alone keeps the blocks of an image left by an
+# earlier run (the new image is then neither sparse nor clean) ---
+rm -f "$IMG"
 truncate -s "$SIZE" "$IMG"
 
 # --- partition table (MBR): /boot (FAT32, active) then the ext4 root. BOOT_PART_TYPE is the MBR
