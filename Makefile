@@ -67,6 +67,25 @@ build-astroarch-rootfs: build-base
 	  --load \
 	  .
 
+# The rootfs tarball written straight to ./rootfs.tar (--output type=local): no 10 GB image loaded
+# into Docker and copied out of a container, so half the disk space (used by prepare-img and CI)
+.PHONY: rootfs-tar
+rootfs-tar: build-base
+	docker buildx build \
+	  --builder $(BUILDER) \
+	  --build-arg BASE_IMAGE=$(IMAGE):latest \
+	  --build-arg SECURE_BOOT=$(SECURE_BOOT) \
+	  --build-arg ASTROARCH_REPO=$(ASTROARCH_REPO) \
+	  --build-arg ASTROARCH_BRANCH=$(ASTROARCH_BRANCH) \
+	  --build-arg ASTROARCH_RAW=$(ASTROARCH_RAW) \
+	  --platform linux/amd64 \
+	  -f dockerfiles/Dockerfile.astroarch \
+	  --target astroarch-rootfs \
+	  --output type=local,dest=rootfs-export \
+	  .
+	mv rootfs-export/astroarch-rootfs.tar rootfs.tar
+	rmdir rootfs-export
+
 .PHONY: create-rootfs-container
 create-rootfs-container:
 	@docker rm -f take >/dev/null 2>&1 || true   # left over by an interrupted run
@@ -87,6 +106,12 @@ check-packages:
 	  archlinux:latest bash /scripts/check-packages.sh /astroarch
 
 # --- Bootable image (BIOS + UEFI) ---
+# build_img.sh alone, on an existing ./rootfs.tar (CI frees the Docker storage in between)
+.PHONY: img
+img: check-board
+	SECURE_BOOT=$(SECURE_BOOT) MOK_KEY=$(MOK_KEY) MOK_CRT=$(MOK_CRT) SB_EMBED_KEY=$(SB_EMBED_KEY) \
+	BOARD=$(BOARD) IMG=archlinux-$(BOARD)-x86_64.img bash ./scripts/build_img.sh
+
 # Board profiles live in boards/<name>.conf (ESP size, kernel console). Add one by dropping in a
 # new .conf file - no Makefile changes needed.
 .PHONY: check-board
@@ -94,6 +119,6 @@ check-board:
 	@[ -f boards/$(BOARD).conf ] || { echo "Unknown BOARD=$(BOARD) (no boards/$(BOARD).conf)"; exit 1; }
 
 .PHONY: prepare-img
-prepare-img: check-board build-astroarch-rootfs create-rootfs-container copy-rootfs-tar
+prepare-img: check-board rootfs-tar
 	SECURE_BOOT=$(SECURE_BOOT) MOK_KEY=$(MOK_KEY) MOK_CRT=$(MOK_CRT) SB_EMBED_KEY=$(SB_EMBED_KEY) \
 	BOARD=$(BOARD) IMG=archlinux-$(BOARD)-x86_64.img bash ./scripts/build_img.sh

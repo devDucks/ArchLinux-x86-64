@@ -55,14 +55,32 @@ jobs:
             echo "SB=1" >> "$GITHUB_ENV"
           fi
 
-      - name: Build the rootfs and assemble the image
+      # Disk: the build cache holds ~22 GB (layers, then the 10.6 GB tarball layer), rootfs.tar another
+      # 10.6 GB, the image ~10 GB of its 20. So: the tarball straight to disk (no image loaded and
+      # copied out of a container), the Docker storage emptied before the image is assembled, and
+      # rootfs.tar deleted before PiShrink
+      - name: Build the rootfs
         run: |
           REPO="${{ inputs.astroarch_repo || 'https://github.com/devDucks/astroarch.git' }}"
           BRANCH="${{ inputs.astroarch_branch || 'main' }}"
           # astroarch_build.sh is downloaded from the same branch: GitHub URLs only
           RAW="https://raw.githubusercontent.com/${REPO#https://github.com/}"
           RAW="${RAW%.git}/refs/heads/${BRANCH}"
-          make prepare-img SECURE_BOOT="${SB:-0}" SB_EMBED_KEY=0 ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
+          make rootfs-tar SECURE_BOOT="${SB:-0}" ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
+          ls -lh rootfs.tar
+          df -h /
+
+      - name: Free the Docker storage
+        run: |
+          docker system prune -af || true
+          docker builder prune -af || true
+          df -h /
+
+      - name: Assemble the image
+        run: |
+          make img SECURE_BOOT="${SB:-0}" SB_EMBED_KEY=0
+          rm -f rootfs.tar
+          df -h /
 
       - name: Shrink and compress
         run: |
