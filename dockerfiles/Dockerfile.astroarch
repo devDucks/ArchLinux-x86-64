@@ -70,6 +70,11 @@ RUN if [ "$SECURE_BOOT" = "1" ]; then \
 # Only needed to retrieve a rootfs #
 ####################################
 FROM builder AS rootfs-builder
+# No pacman keyring in the image (the one of the build holds a private master key, it would be the
+# same on every machine): each machine creates its own at the first boot
+COPY configs/astroarch-pacman-init.service /etc/systemd/system/astroarch-pacman-init.service
+RUN ln -sf /etc/systemd/system/astroarch-pacman-init.service \
+      /etc/systemd/system/multi-user.target.wants/astroarch-pacman-init.service
 # Create rootfs
 RUN tar -cpf /rootfs.tar \
   --numeric-owner --xattrs --acls --one-file-system \
@@ -79,6 +84,7 @@ RUN tar -cpf /rootfs.tar \
   --exclude=/tmp/* --exclude=/var/tmp/* \
   --exclude=/var/cache/pacman/pkg/* \
   --exclude=/var/log/* \
+  --exclude=/etc/pacman.d/gnupg \
   /
 
 ###############################################

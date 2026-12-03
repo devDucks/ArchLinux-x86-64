@@ -1,0 +1,16 @@
+# First boot of an AstroArch x86-64 image: this machine makes its own pacman keyring. The image
+# ships without /etc/pacman.d/gnupg: a keyring made during the Docker build would give every
+# machine the same local master key, private part included.
+[Unit]
+Description=Create the pacman keyring of this machine
+ConditionPathExists=!/etc/pacman.d/gnupg/trustdb.gpg
+Before=archlinux-keyring-wkd-sync.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate archlinux
+
+[Install]
+WantedBy=multi-user.target
