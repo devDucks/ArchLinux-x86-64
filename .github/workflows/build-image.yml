@@ -63,10 +63,12 @@ jobs:
       # 10.6 GB, the image ~10 GB of its 20. So: the tarball straight to disk (no image loaded and
       # copied out of a container), the Docker storage emptied before the image is assembled, and
       # rootfs.tar deleted before PiShrink
+      # The inputs reach the script as environment variables, not pasted into its text
       - name: Build the rootfs
+        env:
+          REPO: ${{ inputs.astroarch_repo || 'https://github.com/devDucks/astroarch.git' }}
+          BRANCH: ${{ inputs.astroarch_branch || 'main' }}
         run: |
-          REPO="${{ inputs.astroarch_repo || 'https://github.com/devDucks/astroarch.git' }}"
-          BRANCH="${{ inputs.astroarch_branch || 'main' }}"
           # astroarch_build.sh is downloaded from the same branch: GitHub URLs only
           RAW="https://raw.githubusercontent.com/${REPO#https://github.com/}"
           RAW="${RAW%.git}/refs/heads/${BRANCH}"
