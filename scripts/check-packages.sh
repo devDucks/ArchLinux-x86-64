@@ -5,6 +5,9 @@
 set -u
 SRC=${1:?path of the astroarch repository}
 
+# Pacman in a container: no Landlock/seccomp sandbox (as in Dockerfile.base)
+sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 sed -i 's|\[core\]|[astromatto]\nSigLevel = Optional TrustAll\nServer = http://astroarch.astromatto.com:9000/$arch\n\n[core]|' /etc/pacman.conf
 pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1
 pacman -Sy --noconfirm >/dev/null || { echo "pacman -Sy failed"; exit 2; }
