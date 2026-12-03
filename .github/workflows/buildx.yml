@@ -63,6 +63,9 @@ jobs:
           labels: ${{ steps.meta-base.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # the weekly run starts from scratch: a cached "pacman -Syu" layer would keep old packages
+          no-cache: ${{ github.event_name == 'schedule' }}
+          pull: true
           provenance: false
           sbom: false
 
@@ -86,6 +89,8 @@ jobs:
           platforms: linux/amd64
           build-args: |
             BASE_IMAGE=${{ env.REGISTRY }}/${{ env.BASE_IMAGE_NAME }}:latest
+          # weekly or by hand only: always from scratch, so it has the astroarch and packages of the day
+          no-cache: true
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-astroarch.outputs.tags }}
           labels: ${{ steps.meta-astroarch.outputs.labels }}

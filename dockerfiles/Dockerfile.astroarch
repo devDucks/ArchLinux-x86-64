@@ -27,18 +27,24 @@ RUN pacman-key --init && pacman-key --populate archlinux
 
 RUN pacman -Syu --noconfirm
 
-RUN mkdir -p /run/dbus && dbus-daemon --system --fork
-
+# The commit of the astroarch branch (the Makefile sets it): a new commit is a cache miss from here on
+ARG ASTROARCH_REV=
 # hostname and hosts are set by the image build (scripts/build_img.sh), not here
-RUN curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
+RUN echo "astroarch ${ASTROARCH_BRANCH} ${ASTROARCH_REV}" && \
+    curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
     (grep -q 'x86_64' astroarch_build.sh || { \
       echo "ERROR: ${ASTROARCH_RAW}/astroarch_build.sh has no x86_64 support."; \
       echo "Build a fork or a branch of astroarch that has it: ASTROARCH_REPO, ASTROARCH_BRANCH, ASTROARCH_RAW."; \
       exit 1; }) && \
     sed -i '/\/etc\/hosts/d; /\/etc\/hostname/d;' astroarch_build.sh
 
-RUN bash astroarch_build.sh
+# In the same step: the build script must not stay in / of the image, and the downloaded packages
+# (2.4 GB) must not stay in this layer of the image pushed to GHCR (the rootfs leaves them out anyway)
+RUN bash astroarch_build.sh && rm -f astroarch_build.sh && rm -rf /var/cache/pacman/pkg/*
 
+# The index files belong to astronaut, like the folder astroarch_build.sh made for them (a RUN is
+# root, and a chown afterwards would copy the 2.6 GB into one more layer)
+USER astronaut
 RUN mkdir -p /home/astronaut/.local/share/kstars/astrometry
 RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://data.astrometry.net/4100/index-41{07..19}.fits
 RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://data.astrometry.net/4200/index-4205-{00..11}.fits
@@ -47,6 +53,7 @@ RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://data.astromet
 RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://data.astrometry.net/4200/index-42{08..19}.fits
 RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://portal.nersc.gov/project/cosmo/temp/dstn/index-5200/LITE/index-5205-{00..47}.fits
 RUN wget -P /home/astronaut/.local/share/kstars/astrometry https://portal.nersc.gov/project/cosmo/temp/dstn/index-5200/LITE/index-5206-{00..47}.fits
+USER root
 
 # Secure Boot (SECURE_BOOT=1): shim, signed by Microsoft, from the AUR (shim-signed-bin)
 ARG SECURE_BOOT=0
