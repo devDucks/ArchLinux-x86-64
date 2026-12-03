@@ -101,7 +101,9 @@ sudo install -d -m 1777 "$ROOT/tmp" "$ROOT/var/tmp"
 
 # --- hostname & hosts (cannot be set during Docker build) ---
 echo "astroarch" | sudo tee "$ROOT/etc/hostname" >/dev/null
-printf '127.0.0.1\tlocalhost\n127.0.1.1\tastroarch\n' | sudo tee -a "$ROOT/etc/hosts" >/dev/null
+# written, not appended: the file in the rootfs is the one BuildKit made for the build
+# container ("127.0.0.1 localhost buildkitsandbox")
+printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost\n127.0.1.1\tastroarch\n' | sudo tee "$ROOT/etc/hosts" >/dev/null
 
 # --- DNS of the first boot, before NetworkManager takes over (the file copied from the
 # Docker build is the one of the builder) ---
