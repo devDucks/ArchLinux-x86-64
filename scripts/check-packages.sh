@@ -5,6 +5,9 @@
 set -u
 SRC=${1:?path of the astroarch repository}
 
+# Pacman in a container: no Landlock/seccomp sandbox (as in Dockerfile.base)
+sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 sed -i 's|\[core\]|[astromatto]\nSigLevel = Optional TrustAll\nServer = http://astroarch.astromatto.com:9000/$arch\n\n[core]|' /etc/pacman.conf
 pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1
 pacman -Sy --noconfirm >/dev/null || { echo "pacman -Sy failed"; exit 2; }
@@ -19,10 +22,11 @@ for list in packages.txt packages-x86.txt; do
       printf 'ok       %-36s %s\n' "$pkg" "$repo"
     elif pacman -Sg "$pkg" 2>/dev/null | grep -q .; then
       printf 'ok       %-36s (group)\n' "$pkg"
+    elif prov=$(pacman -Sddp --noconfirm --print-format '%r/%n' "$pkg" 2>/dev/null | head -n1) && [ -n "$prov" ]; then
+      # a name that only another package provides (pacman -S installs the provider): not found by -Si
+      printf 'ok       %-36s (provided by %s)\n' "$pkg" "$prov"
     else
-      # a name that only another package provides is not found by -Si
-      prov=$(pacman -Ssq "^${pkg}$" 2>/dev/null | head -n1)
-      printf 'MISSING  %-36s %s\n' "$pkg" "${prov:+(a package named like it: $prov)}"
+      printf 'MISSING  %-36s\n' "$pkg"
       missing=$((missing + 1))
     fi
   done < <(grep -Ev '^\s*(#|$)' "$SRC/$list")
