@@ -3,6 +3,7 @@
 #   ./scripts/start_qemu.sh [image]            BIOS (SeaBIOS)
 #   MODE=uefi ./scripts/start_qemu.sh [image]  UEFI (OVMF); OVMF=/path/to/OVMF.fd if not found
 # ssh: ssh -p 2222 astronaut@localhost ; VNC of the desktop: localhost:5900
+# Other host ports with SSH_PORT= and VNC_PORT= (on macOS 5900 is Screen Sharing's: VNC_PORT=5901)
 set -euo pipefail
 
 IMG=${1:-archlinux-pc-x86_64.img}
@@ -11,7 +12,7 @@ MODE=${MODE:-bios}
 
 args=(-m "${MEM:-4096}" -smp "${CPUS:-4}"
       -drive file="$IMG",format=raw,if=virtio
-      -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22,hostfwd=tcp::5900-:5900
+      -nic "user,model=virtio-net-pci,hostfwd=tcp::${SSH_PORT:-2222}-:22,hostfwd=tcp::${VNC_PORT:-5900}-:5900"
       -device virtio-vga)
 
 if [ -w /dev/kvm ]; then args+=(-enable-kvm -cpu host); else args+=(-cpu max); fi

@@ -9,7 +9,7 @@ set -euo pipefail
 # --- settings ---
 BOARD=${BOARD:-pc}
 IMG=${IMG:-archlinux-${BOARD}-x86_64.img}
-SIZE=${SIZE:-20G}         # total image size
+SIZE=${SIZE:-}            # total image size; default: from the rootfs, 20 GiB at least (below)
 BOOT_MB=${BOOT_MB:-1024}  # /boot (FAT32) size in MiB
 ROOT_LABEL=${ROOT_LABEL:-ASTROARCH_ROOT}   # ext4 label, 16 characters at most
 BOOT_LABEL=${BOOT_LABEL:-ASTROARCH_B}      # FAT label, 11 characters at most (ASTROARCH_BOOT is 14)
@@ -37,6 +37,16 @@ if [ "$SECURE_BOOT" = 1 ]; then
   [ -f "$MOK_KEY" ] && [ -f "$MOK_CRT" ] || { echo "SECURE_BOOT=1 needs $MOK_KEY and $MOK_CRT (./scripts/gen-mok.sh)"; exit 1; }
   command -v openssl >/dev/null || { echo "Missing tool: openssl"; exit 1; }
 fi
+# Default size: the rootfs + a quarter (ext4 metadata, the first boot) + /boot + 1 GiB, 20 GiB at
+# least. A fixed 20G stops at the tar extraction ("No space left on device") once the rootfs
+# grows past ~17 GB (it is 10.6 GB in December 2026)
+if [ -z "$SIZE" ]; then
+  tar_mib=$(( $(stat -c %s "$ROOTFS_TAR") / 1048576 ))
+  size_mib=$(( tar_mib * 5 / 4 + BOOT_MB + 1024 ))
+  [ "$size_mib" -ge 20480 ] || size_mib=20480
+  SIZE=${size_mib}M
+fi
+echo "Image size: $SIZE"
 for tool in sfdisk losetup blkid mkfs.vfat mkfs.ext4; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool"; exit 1; }
 done
@@ -52,7 +62,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- create sparse disk file ---
+# --- create sparse disk file: a new one, truncate alone keeps the blocks of an image left by an
+# earlier run (the new image is then neither sparse nor clean) ---
+rm -f "$IMG"
 truncate -s "$SIZE" "$IMG"
 
 # --- partition table (MBR): /boot (FAT32, active) then the ext4 root. BOOT_PART_TYPE is the MBR
@@ -78,10 +90,12 @@ sudo mkfs.ext4 -F -L "$ROOT_LABEL" "$ROOT_DEV"
 BOOT_UUID=$(sudo blkid -s UUID -o value "$BOOT_DEV")
 ROOT_UUID=$(sudo blkid -s UUID -o value "$ROOT_DEV")
 
-# --- mount the root, extract the rootfs (preserve owners) ---
+# --- mount the root, extract the rootfs (preserve owners, ACLs and every xattr: GNU tar restores
+# only user.* xattrs unless told otherwise, and file capabilities live in security.capability,
+# e.g. cap_sys_nice of kwin_wayland and cap_setuid of newuidmap) ---
 sudo mkdir -p "$ROOT"
 sudo mount "$ROOT_DEV" "$ROOT"
-sudo tar --numeric-owner -xpf "$ROOTFS_TAR" -C "$ROOT"
+sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xpf "$ROOTFS_TAR" -C "$ROOT"
 
 # --- /boot is its own partition: FAT32 cannot hold owners, modes or symlinks, so the content of
 # the rootfs' /boot (kernel, initramfs, microcode) is copied onto it instead of extracted there ---
@@ -99,7 +113,9 @@ sudo install -d -m 1777 "$ROOT/tmp" "$ROOT/var/tmp"
 
 # --- hostname & hosts (cannot be set during Docker build) ---
 echo "astroarch" | sudo tee "$ROOT/etc/hostname" >/dev/null
-printf '127.0.0.1\tlocalhost\n127.0.1.1\tastroarch\n' | sudo tee -a "$ROOT/etc/hosts" >/dev/null
+# written, not appended: the file in the rootfs is the one BuildKit made for the build
+# container ("127.0.0.1 localhost buildkitsandbox")
+printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost\n127.0.1.1\tastroarch\n' | sudo tee "$ROOT/etc/hosts" >/dev/null
 
 # --- DNS of the first boot, before NetworkManager takes over (the file copied from the
 # Docker build is the one of the builder) ---

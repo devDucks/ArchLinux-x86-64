@@ -1,4 +1,7 @@
-archarm-*-aarch64.img
+# Images made by prepare-img and by the CI shrink step
+*.img
+*.img.gz
+*.img.gz.sha256
 *.tar
 
 # Secure Boot keys: never commit
