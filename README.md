@@ -133,8 +133,9 @@ opens MokManager ("Perform MOK management"):
   without anything to do. So **anyone who has the image can sign code that this key makes trusted**: build it for
   your own machines, with your own key, and do not publish it. With `SB_EMBED_KEY=0` the key stays out of the image,
   but the kernels installed by `pacman` are not signed any more and the PC stops booting after a kernel update.
-- **CI:** with the repository secrets `MOK_KEY` and `MOK_CRT` the workflow builds with Secure Boot. Such an image
-  is kept as an artifact and not attached to a release (it contains the key).
+- **CI:** with the repository secrets `MOK_KEY` and `MOK_CRT` the workflow builds with Secure Boot, always with
+  `SB_EMBED_KEY=0`: the artifacts of a public repository can be downloaded by any GitHub user, so the key is never
+  put in them. Such an image is not attached to a release either (see above: its kernel updates are not signed).
 - **SBAT:** shim refuses a GRUB whose SBAT generation is below its revocation policy, even when the key is
   enrolled (and MokManager comes back with the same "Verification failed"). The Arch `sbat.csv` can declare an
   older generation (`grub,4`) than the GRUB it ships: `grub-mkimage` reports its own build-time level in a warning
