@@ -16,6 +16,9 @@ BOARD?=pc
 ASTROARCH_REPO?=https://github.com/devDucks/astroarch.git
 ASTROARCH_BRANCH?=main
 ASTROARCH_RAW?=https://raw.githubusercontent.com/devDucks/astroarch/refs/heads/$(ASTROARCH_BRANCH)
+# The commit ASTROARCH_BRANCH points to: when it moves, Docker runs astroarch_build.sh again instead of
+# reusing the cached result of an older commit
+ASTROARCH_REV?=$(shell git ls-remote $(ASTROARCH_REPO) refs/heads/$(ASTROARCH_BRANCH) 2>/dev/null | cut -f1)
 
 # --- Builds (native x86-64: no QEMU, no binfmt) ---
 .PHONY: build-base
@@ -23,6 +26,7 @@ build-base:
 	docker buildx build \
 	  --builder $(BUILDER) \
 	  --platform linux/amd64 \
+	  --pull \
 	  -t $(IMAGE):latest \
 	  -f dockerfiles/Dockerfile.base \
 	  --target builder \
@@ -38,6 +42,7 @@ build-astroarch: build-base
 	  --build-arg ASTROARCH_REPO=$(ASTROARCH_REPO) \
 	  --build-arg ASTROARCH_BRANCH=$(ASTROARCH_BRANCH) \
 	  --build-arg ASTROARCH_RAW=$(ASTROARCH_RAW) \
+	  --build-arg ASTROARCH_REV=$(ASTROARCH_REV) \
 	  --platform linux/amd64 \
 	  -t astroarch-x86-64:latest \
 	  -f dockerfiles/Dockerfile.astroarch \
@@ -54,6 +59,7 @@ build-astroarch-rootfs: build-base
 	  --build-arg ASTROARCH_REPO=$(ASTROARCH_REPO) \
 	  --build-arg ASTROARCH_BRANCH=$(ASTROARCH_BRANCH) \
 	  --build-arg ASTROARCH_RAW=$(ASTROARCH_RAW) \
+	  --build-arg ASTROARCH_REV=$(ASTROARCH_REV) \
 	  --platform linux/amd64 \
 	  -t astroarch-x86-64-rootfs:latest \
 	  -f dockerfiles/Dockerfile.astroarch \

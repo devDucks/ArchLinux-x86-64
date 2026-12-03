@@ -27,8 +27,11 @@ RUN pacman-key --init && pacman-key --populate archlinux
 
 RUN pacman -Syu --noconfirm
 
+# The commit of the astroarch branch (the Makefile sets it): a new commit is a cache miss from here on
+ARG ASTROARCH_REV=
 # hostname and hosts are set by the image build (scripts/build_img.sh), not here
-RUN curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
+RUN echo "astroarch ${ASTROARCH_BRANCH} ${ASTROARCH_REV}" && \
+    curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
     (grep -q 'x86_64' astroarch_build.sh || { \
       echo "ERROR: ${ASTROARCH_RAW}/astroarch_build.sh has no x86_64 support."; \
       echo "Build a fork or a branch of astroarch that has it: ASTROARCH_REPO, ASTROARCH_BRANCH, ASTROARCH_RAW."; \
