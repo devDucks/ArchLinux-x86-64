@@ -49,7 +49,6 @@ build-astroarch: build-base
 build-astroarch-rootfs: build-base
 	docker buildx build \
 	  --builder $(BUILDER) \
-	  --build-arg BUILDKIT_SANDBOX_SIZE=30G \
 	  --build-arg BASE_IMAGE=$(IMAGE):latest \
 	  --build-arg SECURE_BOOT=$(SECURE_BOOT) \
 	  --build-arg ASTROARCH_REPO=$(ASTROARCH_REPO) \
