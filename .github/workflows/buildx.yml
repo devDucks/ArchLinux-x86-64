@@ -21,8 +21,9 @@ jobs:
     runs-on: ubuntu-latest
 
     concurrency:
-      group: docker-${{ github.ref }}
-      cancel-in-progress: true
+      # A push cancels an older push build of the same ref, never the weekly/manual AstroArch build
+      group: docker-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
 
     steps:
       - name: Checkout
