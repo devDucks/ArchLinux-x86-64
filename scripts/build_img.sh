@@ -161,15 +161,23 @@ if [ "$SECURE_BOOT" = 1 ]; then
   for f in usr/share/shim-signed/shimx64.efi usr/share/shim-signed/mmx64.efi usr/share/grub/sbat.csv usr/lib/astroarch/secureboot.sh; do
     [ -f "$ROOT/$f" ] || { echo "Secure Boot: /$f is missing from the rootfs (needs shim-signed-bin, grub and astroarch)"; exit 1; }
   done
-  sudo install -d -m 700 "$ROOT/etc/astroarch/secureboot"
-  sudo install -m 600 "$MOK_KEY" "$ROOT/etc/astroarch/secureboot/MOK.key"
-  sudo install -m 644 "$MOK_CRT" "$ROOT/etc/astroarch/secureboot/MOK.crt"
-  openssl x509 -in "$MOK_CRT" -outform DER | sudo tee "$ROOT/etc/astroarch/secureboot/MOK.cer" >/dev/null
+  SB_DIR="$ROOT/etc/astroarch/secureboot"
+  sudo install -d -m 700 "$SB_DIR"
+  # Sign with the keys on a tmpfs: a key written to the ext4 and deleted afterwards could still be
+  # read back from the blocks of the image
+  sudo mount -t tmpfs -o mode=0700,size=1m astroarch-sb "$SB_DIR"
+  sudo install -m 600 "$MOK_KEY" "$SB_DIR/MOK.key"
+  sudo install -m 644 "$MOK_CRT" "$SB_DIR/MOK.crt"
+  openssl x509 -in "$MOK_CRT" -outform DER | sudo tee "$SB_DIR/MOK.cer" >/dev/null
   sudo chroot "$ROOT" /usr/lib/astroarch/secureboot.sh install-grub
   sudo chroot "$ROOT" /usr/lib/astroarch/secureboot.sh sign-kernel
-  if [ "$SB_EMBED_KEY" != 1 ]; then
-    # no private key on the machine: kernel upgrades will have to be signed elsewhere
-    sudo rm -f "$ROOT/etc/astroarch/secureboot/MOK.key"
+  sudo umount "$SB_DIR"
+  # What stays in the image: the certificate, and the private key only with SB_EMBED_KEY=1
+  # (without it kernel upgrades will have to be signed elsewhere)
+  sudo install -m 644 "$MOK_CRT" "$SB_DIR/MOK.crt"
+  openssl x509 -in "$MOK_CRT" -outform DER | sudo tee "$SB_DIR/MOK.cer" >/dev/null
+  if [ "$SB_EMBED_KEY" = 1 ]; then
+    sudo install -m 600 "$MOK_KEY" "$SB_DIR/MOK.key"
   fi
 else
   # UEFI: /boot is the ESP; removable location (EFI/BOOT/BOOTX64.EFI), no NVRAM entry to write
