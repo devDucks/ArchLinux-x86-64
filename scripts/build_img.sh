@@ -78,10 +78,12 @@ sudo mkfs.ext4 -F -L "$ROOT_LABEL" "$ROOT_DEV"
 BOOT_UUID=$(sudo blkid -s UUID -o value "$BOOT_DEV")
 ROOT_UUID=$(sudo blkid -s UUID -o value "$ROOT_DEV")
 
-# --- mount the root, extract the rootfs (preserve owners) ---
+# --- mount the root, extract the rootfs (preserve owners, ACLs and every xattr: GNU tar restores
+# only user.* xattrs unless told otherwise, and file capabilities live in security.capability,
+# e.g. cap_sys_nice of kwin_wayland and cap_setuid of newuidmap) ---
 sudo mkdir -p "$ROOT"
 sudo mount "$ROOT_DEV" "$ROOT"
-sudo tar --numeric-owner -xpf "$ROOTFS_TAR" -C "$ROOT"
+sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xpf "$ROOTFS_TAR" -C "$ROOT"
 
 # --- /boot is its own partition: FAT32 cannot hold owners, modes or symlinks, so the content of
 # the rootfs' /boot (kernel, initramfs, microcode) is copied onto it instead of extracted there ---
