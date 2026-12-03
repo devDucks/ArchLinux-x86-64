@@ -39,8 +39,9 @@ jobs:
           driver: docker
 
       # Secure Boot: put the secrets MOK_KEY and MOK_CRT (PEM, from scripts/gen-mok.sh) in the repository.
-      # The private key is embedded in the image (updates are signed on the machine): such an image
-      # is NOT published as a release, only kept as a private artifact
+      # The private key is NOT put in the image (SB_EMBED_KEY=0 below): the artifacts of a public
+      # repository can be downloaded by any GitHub user, and whoever has the key can sign code that
+      # every machine which enrolled it trusts. Such an image only has MOK.crt and MOK.cer
       - name: Secure Boot keys
         env:
           MOK_KEY: ${{ secrets.MOK_KEY }}
@@ -61,7 +62,7 @@ jobs:
           # astroarch_build.sh is downloaded from the same branch: GitHub URLs only
           RAW="https://raw.githubusercontent.com/${REPO#https://github.com/}"
           RAW="${RAW%.git}/refs/heads/${BRANCH}"
-          make prepare-img SECURE_BOOT="${SB:-0}" ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
+          make prepare-img SECURE_BOOT="${SB:-0}" SB_EMBED_KEY=0 ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
 
       - name: Shrink and compress
         run: |
