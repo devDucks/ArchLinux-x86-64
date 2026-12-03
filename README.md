@@ -179,7 +179,11 @@ untrusted network.
 ├── scripts/
 │   ├── build_img.sh
 │   ├── check-packages.sh
+│   ├── gen-mok.sh
 │   └── start_qemu.sh
+├── .github/workflows/
+│   ├── buildx.yml
+│   └── build-image.yml
 ├── Makefile
 └── README.md
 ```
