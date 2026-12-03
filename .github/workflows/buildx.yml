@@ -36,6 +36,14 @@ jobs:
           echo "BASE_IMAGE_NAME=${owner}/archlinux-x86-64" >> "$GITHUB_ENV"
           echo "ASTROARCH_IMAGE_NAME=${owner}/astroarch-x86-64" >> "$GITHUB_ENV"
 
+      # The AstroArch image is about 11 GB unpacked (rootfs.tar of a local build: 10.6 GB, of which
+      # 2.6 GB astrometry index files), more than a runner has free: same cleanup as build-image.yml
+      - name: Free disk space
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
       # Native x86-64 build: no QEMU needed
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
