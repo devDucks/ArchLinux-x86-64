@@ -27,8 +27,6 @@ RUN pacman-key --init && pacman-key --populate archlinux
 
 RUN pacman -Syu --noconfirm
 
-RUN mkdir -p /run/dbus && dbus-daemon --system --fork
-
 # hostname and hosts are set by the image build (scripts/build_img.sh), not here
 RUN curl -fsSLo astroarch_build.sh ${ASTROARCH_RAW}/astroarch_build.sh && \
     (grep -q 'x86_64' astroarch_build.sh || { \
