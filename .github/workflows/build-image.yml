@@ -42,7 +42,11 @@ jobs:
       # The private key is NOT put in the image (SB_EMBED_KEY=0 below): the artifacts of a public
       # repository can be downloaded by any GitHub user, and whoever has the key can sign code that
       # every machine which enrolled it trusts. Such an image only has MOK.crt and MOK.cer
+      # Not on img-v* tags: a release image is built without Secure Boot, so that it can be
+      # published (a Secure Boot image is never attached to a release, and the release step would
+      # otherwise skip every tag without a word while the secrets exist)
       - name: Secure Boot keys
+        if: ${{ !startsWith(github.ref, 'refs/tags/img-v') }}
         env:
           MOK_KEY: ${{ secrets.MOK_KEY }}
           MOK_CRT: ${{ secrets.MOK_CRT }}
