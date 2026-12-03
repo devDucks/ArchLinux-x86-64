@@ -14,8 +14,6 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  BASE_IMAGE_NAME: ${{ github.repository_owner }}/archlinux-x86-64
-  ASTROARCH_IMAGE_NAME: ${{ github.repository_owner }}/astroarch-x86-64
 
 jobs:
   build:
@@ -29,6 +27,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Image names must be lowercase, and the owner is "devDucks": lowercase it once, here
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "BASE_IMAGE_NAME=${owner}/archlinux-x86-64" >> "$GITHUB_ENV"
+          echo "ASTROARCH_IMAGE_NAME=${owner}/astroarch-x86-64" >> "$GITHUB_ENV"
 
       # Native x86-64 build: no QEMU needed
       - name: Set up Docker Buildx
