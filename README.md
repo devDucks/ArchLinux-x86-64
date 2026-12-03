@@ -103,7 +103,7 @@ two partitions and an MBR partition table:
 - By default GRUB is not signed: with Secure Boot on, UEFI stops with "Invalid signature detected" or
   "Access Denied". Either disable Secure Boot in the firmware, or build the image with Secure Boot
   support (next section).
-- The image is sparse, 20 GB by default (`SIZE=`); the root grows to the whole disk at the first boot
+- The image is sparse, by default the rootfs plus a quarter, 20 GiB at least (`SIZE=` sets it); the root grows to the whole disk at the first boot
   (`resize_once.service`).
 
 A new board profile is a `boards/<name>.conf` setting `BOOT_START`, `BOOT_MB` and `CONSOLE`

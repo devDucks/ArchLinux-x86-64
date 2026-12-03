@@ -9,7 +9,7 @@ set -euo pipefail
 # --- settings ---
 BOARD=${BOARD:-pc}
 IMG=${IMG:-archlinux-${BOARD}-x86_64.img}
-SIZE=${SIZE:-20G}         # total image size
+SIZE=${SIZE:-}            # total image size; default: from the rootfs, 20 GiB at least (below)
 BOOT_MB=${BOOT_MB:-1024}  # /boot (FAT32) size in MiB
 ROOT_LABEL=${ROOT_LABEL:-ASTROARCH_ROOT}   # ext4 label, 16 characters at most
 BOOT_LABEL=${BOOT_LABEL:-ASTROARCH_B}      # FAT label, 11 characters at most (ASTROARCH_BOOT is 14)
@@ -37,6 +37,16 @@ if [ "$SECURE_BOOT" = 1 ]; then
   [ -f "$MOK_KEY" ] && [ -f "$MOK_CRT" ] || { echo "SECURE_BOOT=1 needs $MOK_KEY and $MOK_CRT (./scripts/gen-mok.sh)"; exit 1; }
   command -v openssl >/dev/null || { echo "Missing tool: openssl"; exit 1; }
 fi
+# Default size: the rootfs + a quarter (ext4 metadata, the first boot) + /boot + 1 GiB, 20 GiB at
+# least. A fixed 20G stops at the tar extraction ("No space left on device") once the rootfs
+# grows past ~17 GB (it is 10.6 GB in December 2026)
+if [ -z "$SIZE" ]; then
+  tar_mib=$(( $(stat -c %s "$ROOTFS_TAR") / 1048576 ))
+  size_mib=$(( tar_mib * 5 / 4 + BOOT_MB + 1024 ))
+  [ "$size_mib" -ge 20480 ] || size_mib=20480
+  SIZE=${size_mib}M
+fi
+echo "Image size: $SIZE"
 for tool in sfdisk losetup blkid mkfs.vfat mkfs.ext4; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool"; exit 1; }
 done
