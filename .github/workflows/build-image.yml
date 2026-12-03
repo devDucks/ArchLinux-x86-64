@@ -91,9 +91,13 @@ jobs:
       - name: Shrink and compress
         run: |
           VERSION=$(date +%Y%m%d)
-          wget -q https://raw.githubusercontent.com/Drewsif/PiShrink/master/pishrink.sh
+          # PiShrink at a fixed release (the one tested), not whatever master is that day
+          wget -q https://raw.githubusercontent.com/Drewsif/PiShrink/v26.03.16/pishrink.sh
+          echo "71026f0c02ac099e588a3eb8f70760c1b680aa8ea3acde61a0141fbaeb68c777  pishrink.sh" | sha256sum -c -
           chmod +x pishrink.sh
-          sudo ./pishrink.sh -za archlinux-pc-x86_64.img "astroarch-x86_64-${VERSION}.img.gz"
+          # -s: no PiShrink autoexpand. It writes a Raspberry Pi /etc/rc.local, which Arch never runs;
+          # the root grows at the first boot with resize_once.service of astroarch
+          sudo ./pishrink.sh -s -za archlinux-pc-x86_64.img "astroarch-x86_64-${VERSION}.img.gz"
           sha256sum "astroarch-x86_64-${VERSION}.img.gz" > "astroarch-x86_64-${VERSION}.img.gz.sha256"
           ls -lh astroarch-x86_64-*
 
