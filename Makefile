@@ -64,6 +64,7 @@ build-astroarch-rootfs: build-base
 
 .PHONY: create-rootfs-container
 create-rootfs-container:
+	@docker rm -f take >/dev/null 2>&1 || true   # left over by an interrupted run
 	docker create --platform=linux/amd64 --name take astroarch-x86-64-rootfs:latest sh
 
 .PHONY: copy-rootfs-tar
