@@ -14,8 +14,6 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  BASE_IMAGE_NAME: ${{ github.repository_owner }}/archlinux-x86-64
-  ASTROARCH_IMAGE_NAME: ${{ github.repository_owner }}/astroarch-x86-64
 
 jobs:
   build:
@@ -23,12 +21,28 @@ jobs:
     runs-on: ubuntu-latest
 
     concurrency:
-      group: docker-${{ github.ref }}
-      cancel-in-progress: true
+      # A push cancels an older push build of the same ref, never the weekly/manual AstroArch build
+      group: docker-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Image names must be lowercase, and the owner is "devDucks": lowercase it once, here
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "BASE_IMAGE_NAME=${owner}/archlinux-x86-64" >> "$GITHUB_ENV"
+          echo "ASTROARCH_IMAGE_NAME=${owner}/astroarch-x86-64" >> "$GITHUB_ENV"
+
+      # The AstroArch image is about 11 GB unpacked (rootfs.tar of a local build: 10.6 GB, of which
+      # 2.6 GB astrometry index files), more than a runner has free: same cleanup as build-image.yml
+      - name: Free disk space
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
 
       # Native x86-64 build: no QEMU needed
       - name: Set up Docker Buildx
@@ -49,6 +63,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.BASE_IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
             type=ref,event=tag
 
       - name: Build base (and push when not a PR)
@@ -77,6 +92,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.ASTROARCH_IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
             type=ref,event=tag
 
       - name: Build astroarch (weekly, and push when not a PR)
@@ -88,7 +104,7 @@ jobs:
           target: builder
           platforms: linux/amd64
           build-args: |
-            BASE_IMAGE=${{ env.REGISTRY }}/${{ env.BASE_IMAGE_NAME }}:latest
+            BASE_IMAGE=${{ env.REGISTRY }}/${{ env.BASE_IMAGE_NAME }}:${{ steps.meta-base.outputs.version }}
           # weekly or by hand only: always from scratch, so it has the astroarch and packages of the day
           no-cache: true
           push: ${{ github.event_name != 'pull_request' }}

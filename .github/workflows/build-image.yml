@@ -42,7 +42,11 @@ jobs:
       # The private key is NOT put in the image (SB_EMBED_KEY=0 below): the artifacts of a public
       # repository can be downloaded by any GitHub user, and whoever has the key can sign code that
       # every machine which enrolled it trusts. Such an image only has MOK.crt and MOK.cer
+      # Not on img-v* tags: a release image is built without Secure Boot, so that it can be
+      # published (a Secure Boot image is never attached to a release, and the release step would
+      # otherwise skip every tag without a word while the secrets exist)
       - name: Secure Boot keys
+        if: ${{ !startsWith(github.ref, 'refs/tags/img-v') }}
         env:
           MOK_KEY: ${{ secrets.MOK_KEY }}
           MOK_CRT: ${{ secrets.MOK_CRT }}
@@ -55,21 +59,45 @@ jobs:
             echo "SB=1" >> "$GITHUB_ENV"
           fi
 
-      - name: Build the rootfs and assemble the image
+      # Disk: the build cache holds ~22 GB (layers, then the 10.6 GB tarball layer), rootfs.tar another
+      # 10.6 GB, the image ~10 GB of its 20. So: the tarball straight to disk (no image loaded and
+      # copied out of a container), the Docker storage emptied before the image is assembled, and
+      # rootfs.tar deleted before PiShrink
+      # The inputs reach the script as environment variables, not pasted into its text
+      - name: Build the rootfs
+        env:
+          REPO: ${{ inputs.astroarch_repo || 'https://github.com/devDucks/astroarch.git' }}
+          BRANCH: ${{ inputs.astroarch_branch || 'main' }}
         run: |
-          REPO="${{ inputs.astroarch_repo || 'https://github.com/devDucks/astroarch.git' }}"
-          BRANCH="${{ inputs.astroarch_branch || 'main' }}"
           # astroarch_build.sh is downloaded from the same branch: GitHub URLs only
           RAW="https://raw.githubusercontent.com/${REPO#https://github.com/}"
           RAW="${RAW%.git}/refs/heads/${BRANCH}"
-          make prepare-img SECURE_BOOT="${SB:-0}" SB_EMBED_KEY=0 ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
+          make rootfs-tar SECURE_BOOT="${SB:-0}" ASTROARCH_REPO="$REPO" ASTROARCH_BRANCH="$BRANCH" ASTROARCH_RAW="$RAW"
+          ls -lh rootfs.tar
+          df -h /
+
+      - name: Free the Docker storage
+        run: |
+          docker system prune -af || true
+          docker builder prune -af || true
+          df -h /
+
+      - name: Assemble the image
+        run: |
+          make img SECURE_BOOT="${SB:-0}" SB_EMBED_KEY=0
+          rm -f rootfs.tar
+          df -h /
 
       - name: Shrink and compress
         run: |
           VERSION=$(date +%Y%m%d)
-          wget -q https://raw.githubusercontent.com/Drewsif/PiShrink/master/pishrink.sh
+          # PiShrink at a fixed release (the one tested), not whatever master is that day
+          wget -q https://raw.githubusercontent.com/Drewsif/PiShrink/v26.03.16/pishrink.sh
+          echo "71026f0c02ac099e588a3eb8f70760c1b680aa8ea3acde61a0141fbaeb68c777  pishrink.sh" | sha256sum -c -
           chmod +x pishrink.sh
-          sudo ./pishrink.sh -za archlinux-pc-x86_64.img "astroarch-x86_64-${VERSION}.img.gz"
+          # -s: no PiShrink autoexpand. It writes a Raspberry Pi /etc/rc.local, which Arch never runs;
+          # the root grows at the first boot with resize_once.service of astroarch
+          sudo ./pishrink.sh -s -za archlinux-pc-x86_64.img "astroarch-x86_64-${VERSION}.img.gz"
           sha256sum "astroarch-x86_64-${VERSION}.img.gz" > "astroarch-x86_64-${VERSION}.img.gz.sha256"
           ls -lh astroarch-x86_64-*
 
